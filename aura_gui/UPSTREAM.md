@@ -18,6 +18,7 @@
 | 翻译零值、温度/Top P、临时 Ollama URL | translation_zero_limits | 上游参数构建器完整支持后删除覆盖 |
 | 保存温度/Top P 零值恢复 | saved_translation_zero_values | 上游不再使用 or 默认值后删除覆盖 |
 | manifest 整秒精度、旧文件签名、完整成果字段 | manifest / subprocess 两项 | 上游返回完整成果且时间判断正确后转为调用 super |
+| 旧预设temperature文本转数字/数组、非法值启动前拦截 | temperature桥接、实际worker路由/ASR参数准备、前端参数校验 | 上游提供同等类型规范化后转为调用上游 |
 
 `adapter.py` 的 manifest 方法是唯一保留的完整读取实现，必须在上游修改 run_outcome 或 _read_run_summary 时对比；状态判定和退出码仍由上游决定。没有复制识别或翻译进程启动器。
 
@@ -42,3 +43,5 @@
 运行时不读取旧 HTML 和 i18n JS：`options.json` 与前端 `locale-zh.json` 是当前 UI 词汇快照。兼容门在更新时读取旧 HTML 用于发现菜单漂移；检测失败后应核对 CLI/schema 再更新快照，不能一键忽略。
 
 调用链还依赖上游实例的进程/锁、run_summary、日志队列、关闭清理与平台辅助函数。兼容门不是任意未来版本保证，桥接专项与真实样本仍需保留。
+
+温度兼容在 `config.prepare_pass` 完成：已启用且使用自定义参数的Whisper管线把 `"[0]"`、`"0"` 转为数字数组/数字，拒绝非数字、布尔值、空数组、负数及非有限数。禁用遍次、未启用的旧自定义参数和其他引擎不做这种转换。前端同时拒绝JSON合法但值类型错误的输入。验证通过AST执行真实 `apply_custom_params` 和 `_prepare_whisper_params` 方法体，避免导入模型；它覆盖的是参数调用链，不代表完整媒体推理验收。

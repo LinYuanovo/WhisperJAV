@@ -9,7 +9,7 @@
 1. 查询 `meizhong986/WhisperJAV` 最新非草稿、非预发布Release，获取标签实际指向的提交。
 2. 在GitHub临时检出中将该提交合入fork的默认分支；冲突立即中止，在运行摘要列出文件。不会自动选ours/theirs，也不会强推。
 3. 保留fork自己的 `.github/workflows/` 和 `.github/aura/`。上游CI调整由维护者单独审核，避免自动同步改变自己的发布和通知策略；这些目录发生文本冲突仍会停止。
-4. Windows runner运行58个API约定、菜单/schema兼容门、30项桥接测试、4项Windows进程回归、1项真实WebView2启动可见性检查、92项GUI回归、6项前端映射和TypeScript检查。4项依赖完整PyTorch的CLI检查明确排除；不下载模型、不做GPU推理。
+4. Windows runner运行58个API约定、菜单/schema兼容门、34项桥接测试、4项Windows进程回归、1项真实WebView2启动可见性检查、92项GUI回归、7项前端映射/参数校验和TypeScript检查。4项依赖完整PyTorch的CLI检查明确排除；不下载模型、不做GPU推理。
 5. 构建新版前端，以及相同源码的**后端wheel + Aura UI wheel**。更新zip还包含安装脚本、构建信息；另提供源码zip和SHA256清单。
 6. 只读构建job完成后，单独的发布job取得写权限，验证提交关系与包摘要。若默认分支在构建期间被人更新，拒绝覆盖，需重跑。
 7. 普通快进推送fork默认分支，创建草稿Release，上传全部文件后公开。所有包都完整上传才公开Release。

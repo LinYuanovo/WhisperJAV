@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commonOptions, transcriptionOptions, ensembleOptions, translationChoices, waitForDesktop } from '../src/desktop.ts';
+import { parseTemperature } from '../src/parameter-values.ts';
+
+test('temperature editor retains numeric types and rejects JSON of the wrong shape', () => {
+  assert.equal(parseTemperature('0'), 0);
+  assert.deepEqual(parseTemperature('[0, 0.2]'), [0, 0.2]);
+  for (const value of ['"[0]"', '["0"]', 'true', 'null', '{}', '[]', '-1', '[0, -1]', '1e999', 'not-json']) {
+    assert.throws(() => parseTemperature(value), /temperature/);
+  }
+});
 
 const settings = { mode: 'fidelity', sensitivity: 'aggressive', sourceLanguage: 'chinese', subsLanguage: 'native', outputToSource: true, outputDir: 'C:/out', outputFormat: 'both', skipExisting: true, failOnEmpty: true, failOnSuspect: true, subsSanitizationGate: 'relaxed', asrTelemetry: false, offlineMode: true, debugLogging: true, modelRefreshAudioMinutes: 20, tempDir: 'C:/work', keepTemp: true, asyncProcessing: true, modelOverrideEnabled: true, modelOverride: 'turbo', pass1Pipeline: 'balanced', pass1VadVersion: '6.2', pass1SpeechSegmenter: 'silero', pass1Sensitivity: 'balanced', pass1SceneDetector: 'none', pass1SpeechEnhancer: 'none', pass1Model: 'large-v3', pass2Enabled: false, pass2Pipeline: 'cohere-crispasr', mergeStrategy: 'pass1_primary', ensembleSerial: false };
 test('source output and every advanced boolean retain their meaning', () => {

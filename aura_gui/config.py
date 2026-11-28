@@ -1,5 +1,7 @@
 """Lightweight configuration descriptions for the React parameter editor."""
 from copy import deepcopy
+import json
+import math
 
 
 def checked(result):
@@ -106,6 +108,20 @@ def pass_schema(api, config):
     return {"success": True, "groups": groups, "defaults": defaults}
 
 
+def normalize_temperature(value):
+    """Older GUI presets saved the temperature editor's JSON as a string."""
+    message = 'temperature 必须是非负数字或非空数字数组，例如 0 或 [0, 0.2]。'
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError as exc:
+            raise ValueError(message) from exc
+    values = value if isinstance(value, list) else [value]
+    if not values or any(type(item) not in (int, float) or not math.isfinite(item) or item < 0 for item in values):
+        raise ValueError(message)
+    return value
+
+
 def prepare_pass(config):
     """Mirror legacy collectConfig flags; the Python CLI builders own argument syntax."""
     result = deepcopy(config)
@@ -133,6 +149,8 @@ def prepare_pass(config):
     if pipeline == "transformers":
         result["sensitivity"] = None
     if result.get("customized"):
+        if result.get("enabled", True) and pipeline in ("balanced", "fast", "faster", "fidelity", "kotoba-faster-whisper") and "temperature" in params:
+            params["temperature"] = normalize_temperature(params["temperature"])
         result["params"] = params
     if pipeline in ("anime-whisper", "cohere"):
         params.pop("context", None)

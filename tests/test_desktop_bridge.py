@@ -96,6 +96,74 @@ class DesktopBridgeTests(unittest.TestCase):
         self.assertEqual(row['framer'], 'full-scene')
         self.assertEqual(row['params']['framer'], 'full-scene')
 
+    def test_saved_temperature_text_reaches_cli_as_numbers(self):
+        from aura_gui.config import prepare_pass
+        for pipeline in ('fidelity', 'balanced', 'fast', 'faster'):
+            for value, expected in (('[0]', [0]), ('[0, 0.2]', [0, 0.2]), ('0', 0), (0.0, 0.0), ([0, .4], [0, .4])):
+                with self.subTest(pipeline=pipeline, value=value):
+                    original = {'pipeline': pipeline, 'customized': True, 'params': {'temperature': value}}
+                    prepared = prepare_pass(original)
+                    args = self.api._build_twopass_args({'inputs': [str(self.path)], 'pass1': prepared, 'pass2': {'enabled': False}})
+                    packed = json.loads(args[args.index('--pass1-params') + 1])
+                    self.assertEqual(packed['temperature'], expected)
+                    self.assertEqual(original['params']['temperature'], value)
+                    # Whisper iterates a schedule and compares each element to 0.
+                    temperatures = packed['temperature']
+                    for temperature in temperatures if isinstance(temperatures, list) else [temperatures]:
+                        self.assertIsInstance(temperature > 0, bool)
+
+    def test_invalid_temperature_stops_before_any_processing(self):
+        for value in ('"[0]"', '["0"]', 'null', None, [], {}, True, -1, [0, -1], float('nan'), float('inf'), 'not-json'):
+            with self.subTest(value=value), patch.object(self.api, 'start_ensemble_twopass') as start:
+                result = self.api.start_desktop_task('ensemble', {'inputs': [str(self.path)],
+                    'pass1': {'pipeline': 'fidelity', 'customized': True, 'params': {'temperature': value}},
+                    'pass2': {'pipeline': 'balanced', 'enabled': False}})
+                self.assertFalse(result['success'])
+                self.assertIn('pass1: temperature', result['error'])
+                start.assert_not_called()
+
+    def test_temperature_survives_real_worker_routing_and_asr_preparation(self):
+        import ast
+        import logging
+        from types import SimpleNamespace
+        from typing import Any, Dict, List
+        from aura_gui.config import prepare_pass
+        from whisperjav.config.legacy import resolve_legacy_pipeline
+        from whisperjav.config.segmenter_presets import SEGMENTER_PARAMS
+        # Execute the actual lightweight routing bodies without importing ASR/torch.
+        source = ast.parse((ROOT / 'whisperjav/ensemble/pass_worker.py').read_text(encoding='utf-8-sig'))
+        constants = {'MODEL_PARAMS', 'DECODER_PARAMS', 'FEATURE_PARAMS', 'SCENE_DETECTION_PARAMS', 'PIPELINE_BACKENDS',
+                     'PROVIDER_PARAMS_COMMON', 'PROVIDER_PARAMS_FASTER_WHISPER', 'PROVIDER_PARAMS_OPENAI_WHISPER', 'PROVIDER_PARAMS_STABLE_TS'}
+        bodies = [node for node in source.body if
+                  isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id in constants for t in node.targets) or
+                  isinstance(node, ast.FunctionDef) and node.name in ('get_valid_provider_params', 'apply_custom_params')]
+        namespace = dict(Any=Any, Dict=Dict, List=List, SEGMENTER_PARAMS=SEGMENTER_PARAMS, logger=logging.getLogger('fixture'))
+        exec(compile(ast.Module(body=bodies, type_ignores=[]), 'pass_worker.py', 'exec'), namespace)
+        asr = ast.parse((ROOT / 'whisperjav/modules/whisper_pro_asr.py').read_text(encoding='utf-8-sig'))
+        cls = next(node for node in asr.body if isinstance(node, ast.ClassDef) and node.name == 'WhisperProASR')
+        method = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == '_prepare_whisper_params')
+        exec(compile(ast.Module(body=[method], type_ignores=[]), 'whisper_pro_asr.py', 'exec'), namespace)
+        for normalize in (False, True):
+            row = {'pipeline': 'fidelity', 'customized': True, 'params': {'temperature': '[0]'}}
+            params = (prepare_pass(row) if normalize else row)['params']
+            resolved = resolve_legacy_pipeline('fidelity', 'aggressive', task='transcribe', scene_method='semantic')
+            namespace['apply_custom_params'](resolved, params, 1, 'fidelity')
+            model = SimpleNamespace(whisper_params={**resolved['params']['decoder'], **resolved['params']['provider']})
+            final = namespace['_prepare_whisper_params'](model)['temperature']
+            if normalize:
+                self.assertEqual(final, (0,))
+                self.assertFalse(final[0] > 0)
+            else:
+                with self.assertRaises(TypeError):
+                    final[0] > 0
+
+    def test_unused_and_non_whisper_temperature_are_not_reinterpreted(self):
+        from aura_gui.config import prepare_pass
+        for row in ({'pipeline': 'fidelity', 'enabled': False, 'customized': True, 'params': {'temperature': 'unused'}},
+                    {'pipeline': 'fidelity', 'customized': False, 'params': {'temperature': 'unused'}},
+                    {'pipeline': 'transformers', 'customized': True, 'params': {'temperature': None}}):
+            self.assertEqual(prepare_pass(row)['params']['temperature'], row['params']['temperature'])
+
     def test_custom_provider_tests_the_unsaved_endpoint(self):
         from io import BytesIO
         with patch('urllib.request.urlopen', return_value=BytesIO(b'{"data":[{"id":"example"}]}')) as request:

@@ -5,6 +5,7 @@ import { desktop } from './desktop';
 import type { Catalog, Pass } from './desktop';
 import { useI18n } from './i18n';
 import { X } from './icons';
+import { parseTemperature } from './parameter-values';
 
 type Description = { type: string; label: string; default: unknown; description?: string; original_type?: string; min?: number; max?: number; step?: number; nullable?: boolean; options?: (string | number | { value: string | number; label: string; backend?: string })[] };
 type Schema = { groups: Record<string, Record<string, Description>>; defaults: Record<string, unknown> };
@@ -69,7 +70,8 @@ export default function PassEditor({ title, value, onChange, catalog, disabled, 
     const numeric = ['slider', 'number', 'spinner'].includes(description.type) || ['int', 'float'].includes(description.original_type || '');
     let parsed: unknown = text;
     if (description.type === 'json' || Array.isArray(description.default)) {
-      try { parsed = JSON.parse(text); } catch { invalid(`${description.label}: JSON`); return; }
+      try { parsed = key === 'temperature' ? parseTemperature(text) : JSON.parse(text); }
+      catch (reason) { invalid(key === 'temperature' ? String(reason) : `${description.label}: JSON`); return; }
     } else if (numeric) {
       if (!text.trim() && description.default === null) parsed = null;
       else { const number = Number(text); if (!text.trim() || !Number.isFinite(number) || (description.min != null && number < description.min) || (description.max != null && number > description.max)) { invalid(`${description.label}: ${description.min ?? '−∞'} … ${description.max ?? '∞'}`); return; } parsed = description.original_type === 'int' ? Math.round(number) : number; }

@@ -151,8 +151,11 @@ class DesktopAPI(UpstreamAdapter):
             from .config import prepare_pass
             options = dict(options)
             if mode == "ensemble":
-                options["pass1"] = prepare_pass(options["pass1"])
-                options["pass2"] = prepare_pass(options["pass2"])
+                for key in ("pass1", "pass2"):
+                    try:
+                        options[key] = prepare_pass(options[key])
+                    except ValueError as exc:
+                        return {"success": False, "error": f"{key}: {exc}"}
                 xxl = [p for p in (options["pass1"], options["pass2"]) if p.get("isXxl") and p.get("enabled", True)]
                 if xxl:
                     if any(not p.get("xxlExe") or not Path(p["xxlExe"]).is_file() for p in xxl):

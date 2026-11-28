@@ -87,3 +87,11 @@ wheel 仅包含 `aura_gui` 和前端资源，不覆盖原 GUI；入口命令是 
 后续主窗口可见性修正：实际pywebview的首个 `Show()` 也受到 `STARTUPINFO.wShowWindow=SW_HIDE` 影响，导致进程和WebView2存活但窗口不可见。普通WinForms窗口测试未覆盖此差异。`runtime.py` 现在在导入GUI前对隐藏控制台消费首次ShowWindow标记；真实WebView2复现显示旧代码loaded=true但visible=false，修复后loaded/visible均true且console_visible=false。新增独立原生启动测试加入Actions，以Windows实际可见性为准，不仅判断shown事件。
 
 本机已安装环境同步了这一启动文件修复，旧文件保存在 `.github/aura/.tools/aura-window-backup-20261129/runtime.py`（本地忽略目录）。清理了三个确认无处理子任务的隐藏空闲实例，从安装入口参数重新启动后，Windows原生可见性检查及窗口截图均确认实际浮光页面显示，并显示“本地已连接”；没有运行媒体任务。
+
+### 2026-11-29 专家参数temperature类型修复
+
+- 证据：用户导出的错误列表中，同一输入出现125次 `Whisper transcription failed: '>' not supported between instances of 'str' and 'int'`。保存的工作区及两个旧预设中temperature为字符串 `"[0]"`。后端逐片段先用此参数识别，失败后使用最小参数重试，因此错误会重复，不等同于125个独立文件失败。
+- 调用链：`prepare_pass → --passN-params JSON → apply_custom_params → params.provider.temperature → WhisperProASR._prepare_whisper_params → Whisper temperatures循环/t > 0`。原代码保留字符串，修复后变成 `[0]`，ASR准备为 `(0,)`。已有前端JSON解析只检查语法，未检查值类型；旧预设导入也缺少后端校验。
+- 修复：浮光独立包转换合法旧文本温度、在启动前拒绝非法类型；参数编辑器拒绝字符串数组等无效JSON值。保留禁用遍次及其他引擎语义，不修改推理后端。
+- 验证：真实参数路由及ASR方法体执行复现旧错误并确认修复，未导入ASR模型；浏览器实际编辑 `["0"]` 字符串数组时阻止应用，数字数组可应用并正确保存。当前完整磁盘日志为0字节，诊断依据为用户导出、保存配置、源代码及轻量复现；未将片段回退视为最终文件成功或失败。
+- 本机同步：备份于 `.github/aura/.tools/aura-temperature-backup-20261129` 后更新已安装的 `config.py`、`api.py` 和编辑器资源，保留旧资源文件以兼容尚未关闭的窗口；未改写用户预设/设置。当前窗口重开后使用修复，未中断任务或重跑媒体。

@@ -1,0 +1,12 @@
+# Lightweight GUI/config checks only. No ASR packages or model downloads.
+pywebview>=6,<7
+pydantic>=2,<3
+PyYAML>=6,<7
+jsonschema>=4,<5
+requests>=2,<3
+psutil>=7,<8
+numpy>=2,<3
+pytest>=8,<10
+setuptools>=78
+wheel>=0.45
+huggingface-hub>=0.35,<2

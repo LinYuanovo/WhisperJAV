@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-desktop/
+*.tsbuildinfo
+.playwright-cli/
+*.log
+*.err
+validation/desktop-catalog.json
+validation/desktop-schemas.json
+validation/screenshots/

@@ -128,6 +128,8 @@ installer/build_log_*.txt
 # measurement tools in scripts/measure/ -- owner, 2026-10-13: tools go into git,
 # measurement documents (docs/measurements/) stay private)
 scripts/*
+!scripts/build_aura_gui.ps1
+!scripts/start_aura_gui.ps1
 !scripts/translate_docs.py
 !scripts/measure/
 

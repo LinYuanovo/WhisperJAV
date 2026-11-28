@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "whisperjav-aura-ui"
+version = "0.0.0"
+description = "Aura desktop UI for an existing WhisperJAV installation"
+requires-python = ">=3.10"
+dependencies = ["whisperjav[gui]"]
+
+[project.scripts]
+whisperjav-aura = "aura_gui.__main__:main"
+
+[tool.setuptools]
+packages = ["aura_gui"]
+package-dir = {aura_gui = "."}
+
+[tool.setuptools.package-data]
+aura_gui = ["options.json", "assets/*.html", "assets/assets/*.js", "assets/assets/*.css"]

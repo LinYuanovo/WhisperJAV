@@ -1,0 +1,77 @@
+# 浮光 UI 与上游同步指南
+
+日期：2026-11-28。当前工作分支 `codex/gui-live-integration`。此轮完成隔离，没有提交、推送或合并上游。
+
+## 仓库与结构
+
+通过 GitHub fork 关系核实：
+
+- origin：`https://github.com/LinYuanovo/WhisperJAV.git`
+- upstream：`https://github.com/meizhong986/WhisperJAV.git`，默认分支 main；已登记本地 remote。
+- 本轮基线：`78748ca0910e7869df3022b193001fc03fd9af37`。
+
+```text
+prototypes/gui/          React页面、设计变量、图标、前端词典
+    ↓
+aura_gui/api.py          React桥接与任务交互
+    ↓
+aura_gui/adapter.py      上游兼容与必要修复
+    ↓
+whisperjav/webview_gui/api.py → 原CLI/识别/翻译管线
+```
+
+`aura_gui/__main__.py` 独立启动，`settings.py` 存储独立设置，`assets/` 存放构建资源，`options.json` 是已支持菜单快照。原 GUI 和识别、翻译管线继续由上游维护。
+
+原文件只有 `api.py` 增加6行翻译参数扩展点；`.gitignore` 另有两行本地脚本白名单。挂钩为原 GUI 默认原样返回参数，不改变其行为。其原因、修复清单与删除条件见 [UPSTREAM.md](../aura_gui/UPSTREAM.md)。
+
+## 日常运行
+
+```powershell
+# 仓库根目录，使用完整后端环境
+& 'C:\ProgramData\whisperjav\python.exe' -m aura_gui.compatibility
+.\scripts\start_aura_gui.ps1 -Python 'C:\ProgramData\whisperjav\python.exe'
+```
+
+界面设置：Windows `%APPDATA%\whisperjav-aura\settings.json`，macOS `~/Library/Application Support/whisperjav-aura/settings.json`，Linux `~/.config/whisperjav-aura/settings.json`。
+
+没有独立设置时只读导入旧 `gui_settings.json` 的值和 `aura_workspace`，不改写旧文件；首次保存写入独立设置。损坏配置会报告错误，不静默覆盖。翻译服务配置/密钥、引擎预设和 XXL 配置仍共享原 API 存储，确保执行与页面一致。
+
+## 每次同步上游
+
+以下是维护流程，不是本轮已执行的合并：
+
+1. 查看 `git status`，先把当前工作形成经确认的提交或备份。当前大量 UI 文件尚未提交，不能直接覆盖工作区。
+2. 从自己的日常分支创建更新分支，例如 `git switch -c sync/upstream-日期`，执行 `git fetch upstream` 和 `git merge upstream/main`。保留 fork 自己的功能提交。
+3. 处理冲突，优先核对 `api.py` 翻译扩展挂钩。可用 `git apply --check aura_gui/upstream-translation-hook.patch` 检查缺少挂钩的源码；已经存在时不要重复应用。上游若有新的命令构建扩展点，调整 adapter 后删除旧挂钩。
+4. 在完整环境执行 `python -m aura_gui.compatibility`。58个API签名、菜单差异和管线schema需通过；新增菜单项必须确认新UI对应入口，不能只修改快照消除提示。
+5. 定向验证：`python tests/test_desktop_bridge.py`；原GUI相邻回归；`node --experimental-strip-types --test prototypes/gui/validation/desktop-options.test.mjs`；TypeScript与浏览器 `desktop-check.js`、`full-migration-check.js`。浏览器样本用 `make-desktop-fixture.py` 重新生成。
+6. 若上游改了执行行为，用短样本串行验证受影响引擎和翻译，确认取消/成果状态。配置测试不加载ASR模型。
+7. 验证后执行 `scripts/build_aura_gui.ps1`，生成UI wheel；完成审阅再合回日常分支。
+
+Git没有冲突仅说明文本可合并；API返回结构、CLI语义、内部进程状态或模型默认值变化仍需回归。启动入口会检查所需API，缺失挂钩会直接报兼容错误。
+
+## 独立 UI 包
+
+完成回归后：
+
+```powershell
+.\scripts\build_aura_gui.ps1
+& 'C:\ProgramData\whisperjav\python.exe' -m pip wheel ./aura_gui --no-deps --no-build-isolation -w ./aura_gui/dist
+```
+
+wheel 仅包含 `aura_gui` 和前端资源，不覆盖原 GUI；入口命令是 `whisperjav-aura`。在具备本 fork 后端及6行挂钩的环境中使用 `pip install --no-deps <wheel路径>`。本轮只构建、检查包内容，不安装到用户环境。
+
+直接升级原作者pip包/覆盖原作者安装目录可能移除挂钩。推荐在fork源码中合并上游后，使用该fork后端环境；不能把这个UI wheel当作支持所有未修改上游版本的插件。
+
+## 验证记录与边界
+
+- 兼容门通过58个API签名、选项词汇和全部菜单管线schema。
+- 桥接30项覆盖原设置只读迁移、独立写入、损坏设置保护、缺少API/菜单漂移、原GUI默认挂钩、拖放与finally清理，以及原有任务和成果检查。
+- 原生WebView2调用独立包的catalog/schema/snapshot通过，界面控制台无错误或警告。测试窗口定时销毁期间pywebview有一次对象已释放的关闭竞态诊断；窗口正常退出，未运行任务。
+- 真实模型/外部服务和独立wheel安装升级尚未实跑。本轮没有执行上游合并，无法据此承诺未来版本零维护。
+
+最终构建：`aura_gui/dist/whisperjav_aura_ui-0.0.0-py3-none-any.whl`，336,200字节。包内容检查包含独立Python模块、options.json、index.html及JS/CSS，入口`whisperjav-aura`；不包含whisperjav后端模块。未执行安装。`--launcher` 原生验证通过实际入口启动/读取/退出，本次没有关闭竞态诊断。
+
+## 自动跟随正式版本
+
+已新增 `.github/workflows/aura-upstream.yml`：定时检查正式Release，临时合并后运行兼容/定向测试，构建配套后端与UI包，再普通推送并发布。冲突/失败保留诊断并通知；邮件及权限需一次性配置。当前文件仍在本地，尚未在GitHub启用。完整流程、Secrets和故障处理见 [Actions发布指南](gui-actions-release.md)。

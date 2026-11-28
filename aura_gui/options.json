@@ -1,0 +1,366 @@
+{
+  "mode": [
+    {
+      "id": "fidelity",
+      "label": "fidelity (large-v2-fp16 10GB VRAM)"
+    },
+    {
+      "id": "balanced",
+      "label": "balanced (large-v2)"
+    },
+    {
+      "id": "fast",
+      "label": "fast (large-v2)"
+    },
+    {
+      "id": "faster",
+      "label": "faster (turbo-int8-batch8 6GB VRAM)"
+    },
+    {
+      "id": "transformers",
+      "label": "transformers (HF kotoba-bilingual 6GB VRAM)"
+    }
+  ],
+  "sensitivity": [
+    {
+      "id": "aggressive",
+      "label": "aggressive (hi-details, noise)"
+    },
+    {
+      "id": "balanced",
+      "label": "balanced (details, lo-noise)"
+    },
+    {
+      "id": "conservative",
+      "label": "conservative (lo-details, accurate)"
+    }
+  ],
+  "source-language": [
+    {
+      "id": "japanese",
+      "label": "Japanese (日本語)"
+    },
+    {
+      "id": "korean",
+      "label": "Korean (한국어)"
+    },
+    {
+      "id": "chinese",
+      "label": "Chinese (中文)"
+    },
+    {
+      "id": "english",
+      "label": "English"
+    }
+  ],
+  "language": [
+    {
+      "id": "native",
+      "label": "Native (transcribe in source language)"
+    },
+    {
+      "id": "direct-to-english",
+      "label": "Direct to English (translate via Whisper)"
+    }
+  ],
+  "modelSelection": [
+    {
+      "id": "large-v2",
+      "label": "large-v2"
+    },
+    {
+      "id": "large-v3",
+      "label": "large-v3"
+    },
+    {
+      "id": "turbo",
+      "label": "turbo"
+    }
+  ],
+  "outputFormat": [
+    {
+      "id": "srt",
+      "label": "SRT"
+    },
+    {
+      "id": "vtt",
+      "label": "VTT"
+    },
+    {
+      "id": "both",
+      "label": "Both"
+    }
+  ],
+  "subsSanitizationGate": [
+    {
+      "id": "strict",
+      "label": "Strict (default)"
+    },
+    {
+      "id": "relaxed",
+      "label": "Relaxed: let more terms through"
+    }
+  ],
+  "pass1-pipeline": [
+    {
+      "id": "balanced",
+      "label": "Balanced"
+    },
+    {
+      "id": "fast",
+      "label": "Fast"
+    },
+    {
+      "id": "faster",
+      "label": "Faster"
+    },
+    {
+      "id": "fidelity",
+      "label": "Fidelity"
+    },
+    {
+      "id": "transformers",
+      "label": "Transformers (HF)"
+    },
+    {
+      "id": "qwen",
+      "label": "Qwen3-ASR"
+    },
+    {
+      "id": "anime-whisper",
+      "label": "Anime-Whisper"
+    },
+    {
+      "id": "xxl",
+      "label": "XXL Faster Whisper"
+    },
+    {
+      "id": "parakeet-crispasr",
+      "label": "parakeet"
+    },
+    {
+      "id": "cohere-crispasr",
+      "label": "cohere"
+    },
+    {
+      "id": "reazonspeech-crispasr",
+      "label": "reazonspeech"
+    },
+    {
+      "id": "kotoba-crispasr",
+      "label": "kotoba"
+    },
+    {
+      "id": "whisper-turbo-crispasr",
+      "label": "whisper-turbo"
+    },
+    {
+      "id": "whisper-large-crispasr",
+      "label": "whisper-large"
+    },
+    {
+      "id": "moss-crispasr",
+      "label": "MOSS"
+    },
+    {
+      "id": "haas-crispasr",
+      "label": "haas"
+    },
+    {
+      "id": "qwen3-asr-crispasr",
+      "label": "qwen3-asr"
+    }
+  ],
+  "pass1-sensitivity": [
+    {
+      "id": "aggressive",
+      "label": "Aggressive"
+    },
+    {
+      "id": "balanced",
+      "label": "Balanced"
+    },
+    {
+      "id": "conservative",
+      "label": "Conservative"
+    }
+  ],
+  "pass1-scene": [
+    {
+      "id": "auditok",
+      "label": "Auditok"
+    },
+    {
+      "id": "silero",
+      "label": "Silero"
+    },
+    {
+      "id": "semantic",
+      "label": "Semantic"
+    },
+    {
+      "id": "none",
+      "label": "None"
+    }
+  ],
+  "pass1-enhancer": [
+    {
+      "id": "none",
+      "label": "None"
+    },
+    {
+      "id": "mel-band-roformer",
+      "label": "Mel-Band-RoFormer"
+    },
+    {
+      "id": "mini-bs-roformer",
+      "label": "Mini-BS-RoFormer"
+    },
+    {
+      "id": "htdemucs",
+      "label": "htdemucs (Demucs v4)"
+    },
+    {
+      "id": "zipenhancer",
+      "label": "ZipEnhancer"
+    },
+    {
+      "id": "ffmpeg-dsp",
+      "label": "FFmpeg Audio Filters..."
+    }
+  ],
+  "pass1-segmenter": [
+    {
+      "id": "firered-vad",
+      "label": "FireRedVAD"
+    },
+    {
+      "id": "ten",
+      "label": "TEN VAD"
+    },
+    {
+      "id": "whisperseg",
+      "label": "WhisperSeg (JA-ASMR)"
+    },
+    {
+      "id": "silero-v3.1",
+      "label": "Silero v3.1"
+    },
+    {
+      "id": "silero",
+      "label": "Silero v4.0"
+    },
+    {
+      "id": "silero-v6.2",
+      "label": "Silero v6.2"
+    },
+    {
+      "id": "sortformer",
+      "label": "Sortformer (NVIDIA Nemotron)"
+    },
+    {
+      "id": "pyannote",
+      "label": "pyannote 3.0"
+    },
+    {
+      "id": "none",
+      "label": "None"
+    }
+  ],
+  "merge-strategy": [
+    {
+      "id": "pass1_primary",
+      "label": "Pass 1 + Fill From Pass 2"
+    },
+    {
+      "id": "smart_merge",
+      "label": "Smart Merge"
+    },
+    {
+      "id": "full_merge",
+      "label": "Full Merge (All Lines)"
+    },
+    {
+      "id": "pass2_primary",
+      "label": "Pass 2 + Fill From Pass 1"
+    },
+    {
+      "id": "pass1_overlap",
+      "label": "Pass 1 + Fill (30% Overlap)"
+    },
+    {
+      "id": "pass2_overlap",
+      "label": "Pass 2 + Fill (30% Overlap)"
+    }
+  ],
+  "translatorSourceLang": [
+    {
+      "id": "japanese",
+      "label": "Japanese"
+    },
+    {
+      "id": "korean",
+      "label": "Korean"
+    },
+    {
+      "id": "chinese",
+      "label": "Chinese"
+    },
+    {
+      "id": "english",
+      "label": "English"
+    }
+  ],
+  "translatorTargetLang": [
+    {
+      "id": "english",
+      "label": "English"
+    },
+    {
+      "id": "chinese",
+      "label": "Chinese"
+    },
+    {
+      "id": "indonesian",
+      "label": "Indonesian"
+    },
+    {
+      "id": "portuguese",
+      "label": "Portuguese"
+    },
+    {
+      "id": "spanish",
+      "label": "Spanish"
+    },
+    {
+      "id": "french",
+      "label": "French"
+    },
+    {
+      "id": "italian",
+      "label": "Italian"
+    },
+    {
+      "id": "thai",
+      "label": "Thai"
+    },
+    {
+      "id": "korean",
+      "label": "Korean"
+    }
+  ],
+  "translatorTone": [
+    {
+      "id": "standard",
+      "label": "Standard"
+    },
+    {
+      "id": "contextual",
+      "label": "Adult (contextual)"
+    },
+    {
+      "id": "pornify",
+      "label": "Adult/Explicit"
+    }
+  ]
+}

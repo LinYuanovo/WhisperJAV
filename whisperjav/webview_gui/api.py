@@ -4792,6 +4792,10 @@ class WhisperJAVAPI:
             return {"success": False, "message": "No .srt files found in selected folder"}
         return {"success": False, "message": "No folder selected"}
 
+    def _prepare_translation_command(self, args: List[str], options: Dict[str, Any]) -> List[str]:
+        """Allow GUI adapters to extend CLI arguments before the shared process launcher."""
+        return args
+
     @_one_start_at_a_time("_translate_start_lock", _TRANSLATION_START_BUSY)
     def start_translation(self, options: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -4908,6 +4912,8 @@ class WhisperJAVAPI:
             env["PYTHONUNBUFFERED"] = "1"
             env["PYTHONUTF8"] = "1"
             env["PYTHONIOENCODING"] = "utf-8:replace"
+
+            args = self._prepare_translation_command(args, options)
 
             self._translate_process = subprocess.Popen(
                 args,

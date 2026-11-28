@@ -16,10 +16,11 @@ def package_files(folder, data, wheels):
     templates = Path(__file__).parent
     build = {**data, 'wheel_sha256': {wheel.name: hashlib.sha256(wheel.read_bytes()).hexdigest() for wheel in wheels}}
     readme = (f'浮光安装与更新 · {data["upstream_tag"]}\n\n'
-              '1. 先安装对应版本的上游 WhisperJAV，关闭程序和处理任务。\n'
+              '1. 先安装对应版本的上游 WhisperJAV。\n'
               '2. 将本压缩包全部解压，双击「安装浮光.cmd」。\n'
               '3. 安装完成后，双击桌面的「WhisperJAV 浮光」。\n\n'
               '安装入口会自动查找上游安装位置；找到多个位置或未找到时会请你选择。\n'
+              '有运行中的程序或任务时，会询问是否帮你关闭；确认后中断处理并继续安装。\n'
               '以后更新同样双击安装入口。若上游版本不同，会提示先更新上游程序。\n'
               '本包复用现有推理环境，不重新下载模型。安装失败时请保留窗口中的错误信息。\n\n'
               'Advanced: install.ps1 -Python <installed Python path>\n'

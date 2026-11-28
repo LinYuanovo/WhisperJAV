@@ -11,6 +11,118 @@ function Assert-Throws([scriptblock]$Action, [string]$Message) {
     Assert-True $thrown $Message
 }
 
+function Test-RunningClosure([string]$InstallRoot, [string]$PackageRoot, [string]$Python) {
+    function New-FixtureProcess([int]$Id, [int]$ParentId, [string]$Name, [string]$Executable, [string]$CommandLine, [string]$Mode = 'force') {
+        [pscustomobject]@{ ProcessId=$Id; ParentProcessId=$ParentId; Name=$Name; ExecutablePath=$Executable;
+            CommandLine=$CommandLine; CreationDate=[datetime]'2026-01-01T00:00:00Z'; Mode=$Mode }
+    }
+    function Get-CimInstance { param($ClassName, $ErrorAction) return $script:processes }
+    $gui = New-FixtureProcess 100 1 'pythonw.exe' (Join-Path $InstallRoot 'pythonw.exe') 'pythonw.exe -I -m aura_gui'
+    $task = New-FixtureProcess 101 100 'python.exe' $Python 'python.exe -X utf8 -m whisperjav.main'
+    $worker = New-FixtureProcess 102 101 'python.exe' $Python 'python.exe -c "from multiprocessing.spawn import spawn_main; spawn_main()"'
+    $ffmpeg = New-FixtureProcess 103 102 'ffmpeg.exe' 'C:\tools\ffmpeg.exe' 'ffmpeg.exe'
+    $webview = New-FixtureProcess 104 100 'msedgewebview2.exe' 'C:\tools\msedgewebview2.exe' 'msedgewebview2.exe'
+    $translate = New-FixtureProcess 105 1 'python.exe' $Python 'python.exe -u -m whisperjav.translate.cli'
+    $launcher = Join-Path $InstallRoot 'Scripts\whisperjav-gui.exe'
+    $entry = New-FixtureProcess 106 1 'python.exe' $Python ('"' + $Python + '" "' + $launcher + '"')
+    $console = New-FixtureProcess 107 1 'whisperjav-translate.exe' (Join-Path $InstallRoot 'Scripts\whisperjav-translate.exe') 'whisperjav-translate.exe'
+    $unrelated = New-FixtureProcess 200 1 'python.exe' $Python ('"' + $Python + '" -c "print(''whisperjav'')"')
+    $otherInstall = New-FixtureProcess 201 1 'python.exe' ($InstallRoot + '-other\python.exe') 'python.exe -m aura_gui'
+    $scriptTask = New-FixtureProcess 202 1 'python.exe' $Python 'python.exe other.py -m aura_gui'
+    $unrelatedFFmpeg = New-FixtureProcess 203 1 'ffmpeg.exe' 'C:\tools\ffmpeg.exe' 'ffmpeg.exe'
+    $similarModule = New-FixtureProcess 204 1 'python.exe' $Python 'python.exe -m aura_gui_other'
+    $script:processes = @($worker, $ffmpeg, $webview, $task, $gui, $translate, $entry, $console, $unrelated, $otherInstall, $scriptTask, $unrelatedFFmpeg, $similarModule)
+    $found = @(Get-AuraProcesses $InstallRoot)
+    Assert-True (($found.ProcessId -join ',') -eq '100,101,102,103,104,105,106,107') 'Only target entry points and all descendants, including external tools'
+    Assert-True (Test-AuraProcess (New-FixtureProcess 108 1 'python.exe' $Python 'python.exe -mwhisperjav.main') $InstallRoot) 'Attached module switch'
+    $script:processes = @($worker, $ffmpeg, $webview, $unrelated)
+    Assert-True ((@(Get-AuraProcesses $InstallRoot $found).ProcessId -join ',') -eq '102,103,104') 'Retain workers after GUI and task have exited'
+    $reused = New-FixtureProcess 100 1 'python.exe' $Python 'python.exe unrelated.py'
+    $reused.CreationDate = $gui.CreationDate.AddSeconds(1)
+    $script:processes = @($reused, $unrelated)
+    Assert-True (@(Get-AuraProcesses $InstallRoot @($gui)).Count -eq 0) 'Do not select reused PID'
+    $oldChild = New-FixtureProcess 300 100 'unrelated.exe' 'C:\tools\unrelated.exe' 'unrelated.exe'
+    $oldChild.CreationDate = $gui.CreationDate.AddSeconds(-1)
+    $script:processes = @($gui, $oldChild)
+    Assert-True (@(Get-AuraProcesses $InstallRoot).Count -eq 1) 'Do not follow parent IDs older than the app'
+    $script:processes = @(New-FixtureProcess 301 1 'python.exe' '' '')
+    Assert-Throws { Get-AuraProcesses $InstallRoot } 'Refuse unreadable process identity'
+
+    # Read-only OS handle/identity check on this test host process. No termination boundary is called.
+    $self = Get-Process -Id $PID
+    $snapshot = [pscustomobject]@{ ProcessId=$PID; CreationDate=$self.StartTime }
+    $live = Get-AuraLiveProcess $snapshot
+    Assert-True ($live.Id -eq $PID) 'Resolve same live process'
+    $live.Dispose()
+    $snapshot.CreationDate = $snapshot.CreationDate.AddSeconds(-1)
+    Assert-True (-not (Get-AuraLiveProcess $snapshot)) 'Refuse different creation time'
+    Assert-True (-not (Get-AuraLiveProcess ([pscustomobject]@{ ProcessId=2147483647; CreationDate=$self.StartTime }))) 'Already exited process is harmless'
+    $self.Dispose()
+
+    # Every close/kill/dialog boundary below is mocked. Tests never stop a real process.
+    function Confirm-AuraClose([string]$InstallRoot, [object[]]$Processes) {
+        $script:events.Add('confirm')
+        return $script:acceptClose
+    }
+    function Get-AuraLiveProcess($Snapshot) {
+        $fake = [pscustomobject]@{ Id=$Snapshot.ProcessId; Mode=$Snapshot.Mode; HasExited=$false }
+        $fake | Add-Member ScriptMethod CloseMainWindow {
+            $script:events.Add("close:$($this.Id)")
+            if ($this.Mode -eq 'graceful') { $script:processes = @($script:processes | Where-Object { $_.ProcessId -ne $this.Id }) }
+            if ($this.Mode -eq 'spawn') {
+                $late = New-FixtureProcess 400 $this.Id 'ffmpeg.exe' 'C:\tools\ffmpeg.exe' 'ffmpeg.exe'
+                $script:processes += $late
+                $script:processes = @($script:processes | Where-Object { $_.ProcessId -ne $this.Id })
+            }
+            return $true
+        }
+        $fake | Add-Member ScriptMethod Kill {
+            $script:events.Add("kill:$($this.Id)")
+            if ($this.Mode -eq 'denied') { throw 'Access denied fixture' }
+            if ($this.Mode -ne 'resistant') { $script:processes = @($script:processes | Where-Object { $_.ProcessId -ne $this.Id }) }
+        }
+        $fake | Add-Member ScriptMethod Dispose { }
+        return $fake
+    }
+    $script:processes = @($unrelated, $otherInstall)
+    $script:events.Clear()
+    Stop-AuraRunning $InstallRoot
+    Assert-True ($script:events.Count -eq 0) 'No app: no dialog or close calls'
+    $script:processes = @($gui, $worker)
+    $script:acceptClose = $false
+    Assert-Throws { Install-Aura $PackageRoot $Python } 'Cancel stops installation'
+    Assert-True (($script:events -join ',') -eq 'confirm') 'Cancel neither closes nor installs'
+
+    $script:acceptClose = $true
+    $script:events.Clear()
+    $gui.Mode = 'graceful'
+    $script:processes = @($gui, $unrelated, $otherInstall)
+    Install-Aura $PackageRoot $Python
+    Assert-True (($script:events -join ',') -eq 'confirm,close:100,install,verify,shortcut') 'Graceful exit then installation'
+    Assert-True (($script:processes.ProcessId -join ',') -eq '200,201') 'Other programs remain untouched'
+
+    $script:events.Clear()
+    $gui.Mode = 'spawn'
+    $script:processes = @($gui, $unrelated, $otherInstall)
+    Install-Aura $PackageRoot $Python
+    Assert-True ($script:events.Contains('kill:400')) 'Clean up worker spawned during GUI shutdown'
+    Assert-True (($script:events | Select-Object -Last 3) -join ',' -eq 'install,verify,shortcut') 'Install only after worker cleanup'
+    Assert-True (($script:processes.ProcessId -join ',') -eq '200,201') 'Force cleanup stays scoped'
+
+    foreach ($mode in @('denied', 'resistant')) {
+        $script:events.Clear()
+        $gui.Mode = $mode
+        $script:processes = @($gui)
+        Assert-Throws { Install-Aura $PackageRoot $Python } 'Failed close stops before installation'
+        Assert-True ($script:events.Contains('kill:100') -and -not $script:events.Contains('install')) 'Do not install while task remains'
+    }
+    $script:events.Clear()
+    function Get-CimInstance { throw 'Process query failed fixture' }
+    Assert-Throws { Install-Aura $PackageRoot $Python } 'Process query errors stop installation'
+    Assert-True ($script:events.Count -eq 0) 'Query failure neither closes nor installs'
+    Write-Output 'PASS: scoped process discovery, cancel, graceful close, worker cleanup, PID identity and blocked installation'
+}
+
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('aura-installer-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $fixture | Out-Null
 try {
@@ -40,7 +152,8 @@ try {
     $script:events = [Collections.Generic.List[string]]::new()
     function Get-AuraCandidates { @($python) }
     function Get-AuraRuntime([string]$Executable) { $script:runtime }
-    function Test-AuraStopped([string]$InstallRoot) { $script:events.Add('stopped') }
+    $stopFunction = ${function:Stop-AuraRunning}
+    function Stop-AuraRunning([string]$InstallRoot) { $script:events.Add('stopped') }
     function Invoke-AuraPip([string]$Executable, [string[]]$Wheels) {
         Assert-True ($Executable -eq $python -and $Wheels.Count -eq 2) 'Use the chosen interpreter and both wheels'
         $script:events.Add('install')
@@ -50,6 +163,8 @@ try {
     function New-AuraShortcut([string]$Executable, [string]$InstallRoot) { $script:events.Add('shortcut') }
     Install-Aura $packageRoot ''
     Assert-True (($script:events -join ',') -eq 'stopped,install,verify,shortcut') 'Discovery/install/verify/shortcut sequence'
+    ${function:Stop-AuraRunning} = $stopFunction
+    Test-RunningClosure $installRoot $packageRoot $python
 
     $script:events.Clear()
     $script:runtime.version = '1.10.2'

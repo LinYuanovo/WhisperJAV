@@ -153,7 +153,9 @@ class AutomationTests(unittest.TestCase):
             self.assertEqual(set(archive.namelist()), {'backend.whl', 'aura.whl', 'install.ps1', '安装浮光.cmd', 'README.txt', 'build.json'})
             self.assertTrue(archive.read('install.ps1').startswith(b'\xef\xbb\xbf'))
             self.assertIn('--no-deps', archive.read('install.ps1').decode('utf-8-sig'))
+            self.assertIn('Stop-AuraRunning $runtime.prefix', archive.read('install.ps1').decode('utf-8-sig'))
             self.assertIn('DisableDelayedExpansion', archive.read('安装浮光.cmd').decode())
+            self.assertIn('会询问是否帮你关闭', archive.read('README.txt').decode('utf-8-sig'))
             self.assertEqual(len(json.loads(archive.read('build.json'))['wheel_sha256']), 2)
 
     def test_packaging_commit_and_bundle_in_disposable_checkout(self):

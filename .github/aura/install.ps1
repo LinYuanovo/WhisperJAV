@@ -109,14 +109,112 @@ function Invoke-AuraPip([string]$Executable, [string[]]$Wheels) {
     if ($LASTEXITCODE -ne 0) { throw '安装失败。请关闭正在运行的 WhisperJAV；若提示权限不足，请右键以管理员身份运行安装入口。' }
 }
 
-function Test-AuraStopped([string]$InstallRoot) {
+function Test-AuraProcess($Process, [string]$InstallRoot) {
+    $launcher = '^whisperjav(?:-gui|-aura|-translate|-bench|-accuracy-gate)?\.exe$'
+    if ($Process.Name -notmatch $launcher -and $Process.Name -notmatch '^pythonw?\.exe$') { return $false }
+    if (-not $Process.ExecutablePath) { throw '无法确定运行中 Python 程序的位置，请右键以管理员身份运行安装入口。' }
     $prefix = $InstallRoot.TrimEnd('\') + '\'
-    $processes = Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'pythonw.exe' OR Name = 'whisperjav.exe' OR Name = 'whisperjav-gui.exe' OR Name = 'whisperjav-aura.exe'" -ErrorAction SilentlyContinue
-    foreach ($process in $processes) {
-        if ($process.ExecutablePath -and $process.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and $process.CommandLine -match '(?i)(whisperjav|aura_gui)') {
-            throw '请先关闭正在运行的 WhisperJAV 或浮光及处理任务，再重新双击安装。'
+    if (-not $Process.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    if ($Process.Name -match $launcher) { return $true }
+    if (-not $Process.CommandLine) { throw '无法读取此安装的运行任务，请右键以管理员身份运行安装入口。' }
+    # Stop parsing at the Python entry point: a path or -c argument containing the name is not an app.
+    $words = @([regex]::Matches($Process.CommandLine, '"[^"]*"|\S+') | ForEach-Object { $_.Value.Trim('"') })
+    for ($i = 1; $i -lt $words.Count; $i++) {
+        $word = $words[$i]
+        if ($word -cmatch '^-m(.+)?$') {
+            $module = if ($Matches[1]) { $Matches[1] } elseif ($i + 1 -lt $words.Count) { $words[$i + 1] } else { '' }
+            return ($module -cmatch '^(whisperjav|aura_gui)(\.[a-zA-Z_][a-zA-Z_0-9]*)*$')
         }
+        if ($word -cmatch '^-(X|W)$') { $i++; continue }
+        if ($word -cmatch '^-(I|u|E|s|S|B|O|OO|q|v|b|bb)$|^-[XW].+') { continue }
+        # Windows console-script launchers run Python with the launcher EXE as its script.
+        return ($word.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
+                [IO.Path]::GetFileName($word) -match $launcher)
     }
+    return $false
+}
+
+function Get-AuraProcesses([string]$InstallRoot, [object[]]$Known = @()) {
+    $all = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+    $byId = @{}
+    $selected = @{}
+    foreach ($item in $all) {
+        $byId[[int]$item.ProcessId] = $item
+        if (Test-AuraProcess $item $InstallRoot) { $selected[[int]$item.ProcessId] = $item }
+    }
+    # Keep captured workers after their GUI exits; never follow a PID reused by another process.
+    foreach ($item in $Known) {
+        $current = $byId[[int]$item.ProcessId]
+        if (-not $current -or $current.CreationDate -eq $item.CreationDate) { $selected[[int]$item.ProcessId] = $item }
+    }
+    do {
+        $added = $false
+        foreach ($item in $all) {
+            $parent = $selected[[int]$item.ParentProcessId]
+            if (-not $selected.ContainsKey([int]$item.ProcessId) -and $parent -and $item.CreationDate -ge $parent.CreationDate) {
+                $selected[[int]$item.ProcessId] = $item
+                $added = $true
+            }
+        }
+    } while ($added)
+    @($all | Where-Object { $selected.ContainsKey([int]$_.ProcessId) } | Sort-Object CreationDate, ProcessId)
+}
+
+function Confirm-AuraClose([string]$InstallRoot, [object[]]$Processes) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $list = ($Processes | ForEach-Object { "$($_.Name) (PID $($_.ProcessId))" }) -join "`n"
+    $message = "此安装的程序或任务正在运行：`n$InstallRoot`n`n$list`n`n是否帮你关闭并继续安装？`n正在处理的任务会中断；程序未及时退出时会强制结束，并清理其子任务。"
+    return ([System.Windows.Forms.MessageBox]::Show($message, '关闭程序并安装浮光', 'YesNo', 'Warning', 'Button2') -eq 'Yes')
+}
+
+function Get-AuraLiveProcess($Snapshot) {
+    try { $live = [Diagnostics.Process]::GetProcessById([int]$Snapshot.ProcessId) }
+    catch [ArgumentException] { return }
+    try {
+        # Retain the OS handle before checking identity so Kill cannot act on a subsequently reused PID.
+        $null = $live.Handle
+        if ($live.HasExited -or [Math]::Abs(($live.StartTime.ToUniversalTime() - $Snapshot.CreationDate.ToUniversalTime()).TotalMilliseconds) -ge 1) {
+            $live.Dispose()
+            return
+        }
+        return $live
+    } catch {
+        $exited = $live.HasExited
+        $live.Dispose()
+        if (-not $exited) { throw }
+    }
+}
+
+function Stop-AuraRunning([string]$InstallRoot) {
+    $known = @(Get-AuraProcesses $InstallRoot)
+    if (-not $known.Count) { return }
+    if (-not (Confirm-AuraClose $InstallRoot $known)) { throw '安装已取消，未关闭程序或安装更新。' }
+    Write-Host '正在关闭程序和处理任务……'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $requested = @{}
+    do {
+        $running = @(Get-AuraProcesses $InstallRoot $known)
+        if (-not $running.Count) { return }
+        $known = @($known + $running | Sort-Object ProcessId, CreationDate -Unique)
+        foreach ($item in $running) {
+            $live = $null
+            try {
+                $live = Get-AuraLiveProcess $item
+                if (-not $live) { continue }
+                if ($timer.Elapsed.TotalSeconds -ge 5) { $live.Kill() }
+                elseif (-not $requested.ContainsKey([int]$item.ProcessId)) {
+                    $null = $live.CloseMainWindow()
+                    $requested[[int]$item.ProcessId] = $true
+                }
+            } catch {
+                if (-not $live -or -not $live.HasExited) {
+                    throw "无法关闭 $($item.Name) (PID $($item.ProcessId))。请右键以管理员身份运行安装入口，或手动关闭后重试。"
+                }
+            } finally { if ($live) { $live.Dispose() } }
+        }
+        Start-Sleep -Milliseconds 200
+    } while ($timer.Elapsed.TotalSeconds -lt 12)
+    if (@(Get-AuraProcesses $InstallRoot $known).Count) { throw '仍有程序或处理任务未退出，安装尚未开始。请手动关闭后重试。' }
 }
 
 function Test-AuraInstalled([string]$Executable) {
@@ -150,9 +248,9 @@ function Install-Aura([string]$Directory, [string]$Executable) {
     if ($runtime.version -ne $package.Metadata.backend_version) {
         throw "此更新包对应 WhisperJAV $($package.Metadata.backend_version)，当前安装是 $($runtime.version)。请先将上游程序更新到对应版本。"
     }
-    Test-AuraStopped $runtime.prefix
     Write-Host "安装位置：$($runtime.prefix)"
-    Write-Host '正在安装浮光，请先关闭 WhisperJAV 窗口和处理任务。'
+    Stop-AuraRunning $runtime.prefix
+    Write-Host '正在安装浮光……'
     Invoke-AuraPip $Executable $package.Wheels
     Test-AuraInstalled $Executable
     New-AuraShortcut $Executable $runtime.prefix

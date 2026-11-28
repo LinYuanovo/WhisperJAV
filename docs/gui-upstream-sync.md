@@ -77,3 +77,9 @@ wheel 仅包含 `aura_gui` 和前端资源，不覆盖原 GUI；入口命令是 
 已新增 `.github/workflows/aura-upstream.yml`：定时检查正式Release，临时合并后运行兼容/定向测试，构建配套后端与UI包，再普通推送并发布。冲突/失败保留诊断并通知；邮件及权限需一次性配置。工作流已在GitHub启用，首次运行与发布均成功；账号已开启Actions失败邮件。完整流程、Secrets和故障处理见 [Actions发布指南](gui-actions-release.md)。
 
 日常用户安装更新包可直接双击「安装浮光.cmd」，自动发现安装并生成桌面快捷方式。有运行中的目标程序或处理任务时，确认后会帮你关闭并继续安装。命令行仍供开发和特殊环境使用；详见Actions发布指南。
+
+### 2026-11-29 Windows后台任务启动修复
+
+- 证据：所用Python 3.13安装中，`pythonw`启动的spawn worker执行上游 `fix_stdout()` 时复现句柄无效、exit code 1；换成隐藏控制台的 `python.exe` 后轻量worker退出0，stdout/stderr均可读。用户运行日志只有worker退出摘要，没有子进程异常堆栈。
+- 实现：独立包 `aura_gui/runtime.py` 在GUI导入前完成入口重启，沿用上游所有处理启动器、日志管道和进程清理；桌面快捷方式无须更改。
+- 验证：Windows真实轻量进程覆盖隐藏GUI/worker/外部命令、日志捕获、取消任务树及旧方式失败复现；桥接测试继续覆盖GUI关闭清理。Actions加入启动回归。本次未加载ASR模型、未重跑用户批次、未修改已安装环境。

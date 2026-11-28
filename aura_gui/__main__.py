@@ -24,6 +24,9 @@ def bind_dom_events(window):
 
 
 def main():
+    from .runtime import relaunch_with_hidden_console
+    if relaunch_with_hidden_console():
+        return 0
     from whisperjav.webview_gui import main as platform_gui
     from whisperjav.utils.model_loader import patch_hf_hub_downloads
     from .api import DesktopAPI

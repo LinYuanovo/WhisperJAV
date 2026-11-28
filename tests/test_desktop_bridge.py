@@ -359,7 +359,8 @@ print('Transcribing-progress [100]',flush=True)
         from whisperjav.webview_gui import main as platform_gui
         window = SimpleNamespace(title='fixture')
         api = SimpleNamespace(_end_runs_on_close=unittest.mock.Mock())
-        with patch('aura_gui.api.DesktopAPI', return_value=api), patch('aura_gui.compatibility.check', return_value=[]), \
+        with patch('aura_gui.runtime.relaunch_with_hidden_console', return_value=False), \
+             patch('aura_gui.api.DesktopAPI', return_value=api), patch('aura_gui.compatibility.check', return_value=[]), \
              patch('whisperjav.utils.model_loader.patch_hf_hub_downloads'), patch.object(platform_gui, '_setup_conda_path'), \
              patch.object(platform_gui, 'check_webview2_windows', return_value=True), \
              patch('webview.create_window', return_value=window) as create, \

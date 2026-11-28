@@ -9,7 +9,7 @@
 1. 查询 `meizhong986/WhisperJAV` 最新非草稿、非预发布Release，获取标签实际指向的提交。
 2. 在GitHub临时检出中将该提交合入fork的默认分支；冲突立即中止，在运行摘要列出文件。不会自动选ours/theirs，也不会强推。
 3. 保留fork自己的 `.github/workflows/` 和 `.github/aura/`。上游CI调整由维护者单独审核，避免自动同步改变自己的发布和通知策略；这些目录发生文本冲突仍会停止。
-4. Windows runner运行58个API约定、菜单/schema兼容门、30项桥接测试、92项GUI回归、6项前端映射和TypeScript检查。4项依赖完整PyTorch的CLI检查明确排除；不下载模型、不做GPU推理。
+4. Windows runner运行58个API约定、菜单/schema兼容门、30项桥接测试、4项Windows启动回归、92项GUI回归、6项前端映射和TypeScript检查。4项依赖完整PyTorch的CLI检查明确排除；不下载模型、不做GPU推理。
 5. 构建新版前端，以及相同源码的**后端wheel + Aura UI wheel**。更新zip还包含安装脚本、构建信息；另提供源码zip和SHA256清单。
 6. 只读构建job完成后，单独的发布job取得写权限，验证提交关系与包摘要。若默认分支在构建期间被人更新，拒绝覆盖，需重跑。
 7. 普通快进推送fork默认分支，创建草稿Release，上传全部文件后公开。所有包都完整上传才公开Release。
@@ -69,6 +69,8 @@
 关闭范围为所选安装中的 WhisperJAV、浮光和它们的子任务（包括推理worker、翻译、FFmpeg及WebView子进程）。其他安装和无关Python程序不在关闭范围内。安装器核对进程创建时间，避免误关复用PID的进程；无法读取进程信息、权限不足或任务仍未退出时停止安装并提示处理方式。
 
 桌面快捷方式直接指向安装环境，所以解压目录可以在安装完成后移走。以后更新仍是解压后双击安装入口。若安装位置需要管理员权限，右键该入口选择“以管理员身份运行”。原GUI入口保留。
+
+浮光启动时会自动使用同一环境的 `python.exe` 和隐藏控制台，供处理任务、multiprocessing worker及外部命令继承。修复了从 `pythonw.exe` 直接运行任务引起的黑框闪现和worker标准输出句柄无效；更新后从桌面快捷方式重新打开浮光生效。
 
 特殊位置仍可指定解释器：`install.ps1 -Python <python.exe完整路径>`。首次安装仍需先有完整的上游环境；本更新包不含GPU运行库、FFmpeg或模型。
 

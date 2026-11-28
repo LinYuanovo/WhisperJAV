@@ -21,6 +21,14 @@
 
 `adapter.py` 的 manifest 方法是唯一保留的完整读取实现，必须在上游修改 run_outcome 或 _read_run_summary 时对比；状态判定和退出码仍由上游决定。没有复制识别或翻译进程启动器。
 
+## Windows 启动环境
+
+桌面快捷方式仍以 `pythonw.exe -I -m aura_gui` 启动。`runtime.py` 在加载GUI/后端前，将入口交给同目录的 `python.exe`，使用 `CREATE_NEW_CONSOLE + STARTF_USESHOWWINDOW/SW_HIDE` 创建隐藏控制台。已经拥有控制台的 `python.exe` 不再重启。
+
+原因：`pythonw` 的 multiprocessing spawn worker 没有有效标准输出句柄，导入 `whisperjav.main` 执行 `fix_stdout()` 时会以 `OSError(9)` 退出，父进程只能看到 exit code 1 / no Drop-Box。单用 `CREATE_NO_WINDOW` 不能给后续worker和FFmpeg提供可继承的控制台。隐藏控制台使GUI、CLI、worker及普通外部工具共享有效控制台，同时保留上游的日志管道、取消与退出清理。此修复没有改变 `sys.executable` 或全局替换 `subprocess.Popen`。
+
+`tests/test_aura_runtime.py` 用真正的 `pythonw → python → CLI → spawn worker` 轻量进程复现旧启动失败，验证新启动的隐藏状态、stdout/stderr、普通外部命令、取消进程树及隔离启动参数；不导入模型、不读取媒体。此测试已纳入Actions。完整ASR样本仍应单独串行验证。
+
 ## 更新检查
 
 1. 工作区改动先形成可恢复的提交/备份，不能用 reset --hard 或全目录覆盖来同步。

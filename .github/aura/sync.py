@@ -144,7 +144,9 @@ def publish():
     notes = folder / 'release-notes.md'
     notes.write_text(f'Aura update for [{data["upstream_tag"]}]({data["upstream_url"]}).\n\n'
                      f'Tested fork commit: `{data["candidate"]}`.\n\n'
-                     'Includes the matching fork backend wheel, Aura UI wheel, source and SHA256 manifest. '
+                     'Windows: extract the update ZIP, close running tasks, and double-click 安装浮光.cmd. '
+                     'The installer finds your existing installation and creates an Aura desktop shortcut. '
+                     'Includes matching backend and Aura UI wheels, source and SHA256 manifest. '
                      'Requires an existing compatible Python 3.13 inference environment; models and GPU runtimes '
                      'are not bundled. GUI/config regression passed; real model inference was not run in CI.\n', encoding='utf-8')
     if not existing:

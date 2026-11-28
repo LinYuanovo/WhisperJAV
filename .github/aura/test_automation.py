@@ -7,6 +7,7 @@ import sys
 import unittest
 from unittest.mock import patch
 import zipfile
+import shutil
 
 import sync
 import notify
@@ -149,15 +150,18 @@ class AutomationTests(unittest.TestCase):
         for file in files: file.write_bytes(b'fixture')
         name = package_files(Path('.'), {'release_tag': 'aura-fixture', 'upstream_tag': 'v1', 'candidate': 'abc'}, files)
         with zipfile.ZipFile(name) as archive:
-            self.assertEqual(set(archive.namelist()), {'backend.whl', 'aura.whl', 'install.ps1', 'README.txt', 'build.json'})
-            self.assertIn('--no-deps', archive.read('install.ps1').decode())
+            self.assertEqual(set(archive.namelist()), {'backend.whl', 'aura.whl', 'install.ps1', '安装浮光.cmd', 'README.txt', 'build.json'})
+            self.assertTrue(archive.read('install.ps1').startswith(b'\xef\xbb\xbf'))
+            self.assertIn('--no-deps', archive.read('install.ps1').decode('utf-8-sig'))
+            self.assertIn('DisableDelayedExpansion', archive.read('安装浮光.cmd').decode())
+            self.assertEqual(len(json.loads(archive.read('build.json'))['wheel_sha256']), 2)
 
     def test_packaging_commit_and_bundle_in_disposable_checkout(self):
         # Exercise commit/archive/bundle with tiny buildable stand-ins, not the user's branch.
         for directory, name in [(Path('.'), 'fixture_backend'), (Path('aura_gui'), 'aura_gui')]:
             (directory / 'pyproject.toml').write_text(
                 '[build-system]\nrequires=["setuptools", "wheel"]\nbuild-backend="setuptools.build_meta"\n'
-                f'[project]\nname="{name.replace("_", "-")}"\nversion="0.0.0"\n'
+                f'[project]\nname="{"whisperjav" if directory == Path(".") else "whisperjav-aura-ui"}"\nversion="0.0.0"\n'
                 f'[tool.setuptools]\npy-modules=["{name}"]\n')
             (directory / f'{name}.py').write_text('# fixture\n')
         Path('aura_gui/assets').mkdir()
@@ -178,6 +182,16 @@ class AutomationTests(unittest.TestCase):
         self.assertEqual(len(data['checksums']), 3)
         with zipfile.ZipFile(folder / 'fixture-release-source.zip') as archive:
             self.assertIn('aura_gui/assets/index.html', archive.namelist())
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows installer')
+    def test_windows_installer_discovery_preflight_and_shortcut(self):
+        template = Path('install.ps1').resolve()
+        template.write_text(Path(__file__).with_name('install.ps1').read_text(encoding='utf-8-sig'), encoding='utf-8-sig')
+        shell = shutil.which('powershell.exe') or shutil.which('pwsh')
+        done = subprocess.run([shell, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+                               str(Path(__file__).with_name('test_installer.ps1')), '-Template', str(template)],
+                              capture_output=True, text=True, encoding='utf-8', errors='replace')
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
 if __name__ == '__main__':

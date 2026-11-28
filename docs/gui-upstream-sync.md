@@ -83,3 +83,7 @@ wheel 仅包含 `aura_gui` 和前端资源，不覆盖原 GUI；入口命令是 
 - 证据：所用Python 3.13安装中，`pythonw`启动的spawn worker执行上游 `fix_stdout()` 时复现句柄无效、exit code 1；换成隐藏控制台的 `python.exe` 后轻量worker退出0，stdout/stderr均可读。用户运行日志只有worker退出摘要，没有子进程异常堆栈。
 - 实现：独立包 `aura_gui/runtime.py` 在GUI导入前完成入口重启，沿用上游所有处理启动器、日志管道和进程清理；桌面快捷方式无须更改。
 - 验证：Windows真实轻量进程覆盖隐藏GUI/worker/外部命令、日志捕获、取消任务树及旧方式失败复现；桥接测试继续覆盖GUI关闭清理。Actions加入启动回归。本次未加载ASR模型、未重跑用户批次、未修改已安装环境。
+
+后续主窗口可见性修正：实际pywebview的首个 `Show()` 也受到 `STARTUPINFO.wShowWindow=SW_HIDE` 影响，导致进程和WebView2存活但窗口不可见。普通WinForms窗口测试未覆盖此差异。`runtime.py` 现在在导入GUI前对隐藏控制台消费首次ShowWindow标记；真实WebView2复现显示旧代码loaded=true但visible=false，修复后loaded/visible均true且console_visible=false。新增独立原生启动测试加入Actions，以Windows实际可见性为准，不仅判断shown事件。
+
+本机已安装环境同步了这一启动文件修复，旧文件保存在 `.github/aura/.tools/aura-window-backup-20261129/runtime.py`（本地忽略目录）。清理了三个确认无处理子任务的隐藏空闲实例，从安装入口参数重新启动后，Windows原生可见性检查及窗口截图均确认实际浮光页面显示，并显示“本地已连接”；没有运行媒体任务。

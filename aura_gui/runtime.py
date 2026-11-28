@@ -15,9 +15,19 @@ def relaunch_with_hidden_console():
     if sys.platform != "win32":
         return False
     import ctypes
+    from ctypes import wintypes
 
     executable = Path(sys.executable)
-    if executable.name.lower() != "pythonw.exe" and ctypes.windll.kernel32.GetConsoleWindow():
+    kernel32, user32 = ctypes.windll.kernel32, ctypes.windll.user32
+    kernel32.GetConsoleWindow.restype = wintypes.HWND
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    console = kernel32.GetConsoleWindow()
+    if executable.name.lower() != "pythonw.exe" and console:
+        if not user32.IsWindowVisible(console):
+            # Consume STARTUPINFO's first-ShowWindow override on the console.
+            # Otherwise pywebview's first Show() also receives SW_HIDE.
+            user32.ShowWindow(console, subprocess.SW_HIDE)
         return False
     python = executable.with_name("python.exe")
     if not python.is_file():

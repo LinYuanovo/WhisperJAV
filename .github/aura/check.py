@@ -17,6 +17,7 @@ def main():
             [sys.executable, '-m', 'aura_gui.compatibility'],
             [sys.executable, 'tests/test_desktop_bridge.py'],
             [sys.executable, 'tests/test_aura_runtime.py'],
+            [sys.executable, 'tests/test_aura_native_startup.py'],
             [sys.executable, '-m', 'pytest', '-q', '-o', 'addopts=', '--basetemp', str(Path(folder) / 'pytest'),
              '-k', 'not test_the_command_line', # Four CLI cases require the complete PyTorch environment.
              'tests/test_gui_run_summary.py', 'tests/test_gui_settings.py', 'tests/test_gui_finish_each_file_default.py'],

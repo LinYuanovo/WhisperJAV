@@ -86,6 +86,7 @@ class AuraRuntimeTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == 'win32', 'Windows launch flags')
     def test_pythonw_launch_uses_sibling_console_python_and_preserves_isolation(self):
         import ctypes
+        from ctypes import wintypes
         from types import SimpleNamespace
         with patch.object(sys, 'executable', r'C:\fixture\pythonw.exe'), \
              patch.object(sys, 'flags', SimpleNamespace(isolated=1)), \

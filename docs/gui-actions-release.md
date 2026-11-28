@@ -21,7 +21,7 @@
 
 ## 一次性上线配置
 
-本轮只写入本地文件，**尚未提交、推送或在GitHub实际运行**。整个新UI目前也尚未提交，因此不能只上传yml；必须把独立UI、桥接扩展、前端和脚本一起合入fork的main。
+已于2026-11-28上线：浮光UI与工作流提交 `f7482605` 已合入并推送main；工作流状态为active。首次运行 [46158968572](https://github.com/LinYuanovo/WhisperJAV/actions/runs/46158968572) 的build、publish均成功，发布提交为 `22f58c28`。下列步骤保留供新fork或权限变化时使用。
 
 1. 审阅并提交当前GUI与自动化改动，合入并推送fork默认分支main。定时任务只从默认分支运行。
 2. 打开fork的Actions页，启用Actions（fork初次可能需要手动启用），确认允许工作流使用GitHub官方actions。
@@ -29,7 +29,7 @@
 4. 通常不需要额外PAT。若保护规则要求指定身份，可将仅授权该fork、具有Contents读写权限的token保存为 `AURA_SYNC_TOKEN`。它只在发布步骤使用。同步保留fork当前CI策略，但合并历史可能引入修改过workflow的上游提交；如果GitHub因此拒绝推送，还需要该fork的Workflows写权限（classic PAT对应workflow scope）。第一次推送这些workflow文件所用token同样需具备workflow修改权限。
 5. 按下一节配置邮件，然后从Actions手动运行一次 **Aura upstream release**，确认真实云端构建和通知路径。
 
-当前本机GitHub令牌读取仓库信息成功，但读取Actions权限API返回403（Resource not accessible by personal access token）。因此未通过该令牌修改Actions设置、Secrets或账号邮件偏好，不能确认云端启用状态。
+本机令牌读取Actions管理权限API仍返回403，但源码推送、工作流触发、运行查询均成功；首次云端发布使用默认GITHUB_TOKEN成功，不需要额外AURA_SYNC_TOKEN。没有新增SMTP Secrets。
 
 ## 失败邮件：二选一
 
@@ -37,7 +37,7 @@
 
 打开 [GitHub通知设置](https://github.com/settings/notifications)，在Actions通知中启用Email并勾选 **Only notify for failed workflows**。收件地址使用GitHub账号已验证的通知邮箱。
 
-这是账号设置，yml不能代替用户开启，也不能指定任意收件人。定时任务通知与最后修改cron的用户相关；首次上线应确认通知归属自己的账号。若希望固定收件人，使用下面的SMTP方式。
+已在LinYuanovo账号的通知页面核实当前状态为 **Email · Failed workflows only**，无需再次开启；未进行人为失败/邮件收件测试。这是账号设置，yml不能指定任意收件人。定时任务通知与最后修改cron的用户相关；首次上线应确认通知归属自己的账号。若希望固定收件人，使用下面的SMTP方式。
 
 ### B. 工作流直接发送SMTP邮件
 
@@ -83,3 +83,8 @@ Release中的 `*-update.zip` 包含配套两个wheel，适用于**已经准备�
 参考：[Actions邮件通知](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications)、[定时任务及60天停用规则](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
 
 实际打包补充：使用当前源码和隔离CI依赖在临时Git仓库执行真实双wheel打包，更新zip约6.05MB、源码zip约33.43MB，构建成功。临时副本已清理，原工作分支未提交；该验证不等同于GitHub runner上的首次运行。
+
+
+## 已发布版本
+
+[Aura · v1.10.3](https://github.com/LinYuanovo/WhisperJAV/releases/tag/aura-r460106342-78748ca091-run46158968572-1) 已公开，包含6,053,059字节的更新zip、源码zip和SHA256SUMS。首次云端没有实际冲突，冲突中止与分支竞态由专项模拟仓库验证。

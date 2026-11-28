@@ -1,6 +1,6 @@
 # 浮光 UI 与上游同步指南
 
-日期：2026-11-28。当前工作分支 `codex/gui-live-integration`。此轮完成隔离，没有提交、推送或合并上游。
+日期：2026-11-28。当前工作分支 `main`。独立UI与工作流已提交、推送并完成首次自动发布；合并后的任务分支已清理。
 
 ## 仓库与结构
 
@@ -40,7 +40,7 @@ whisperjav/webview_gui/api.py → 原CLI/识别/翻译管线
 
 以下是维护流程，不是本轮已执行的合并：
 
-1. 查看 `git status`，先把当前工作形成经确认的提交或备份。当前大量 UI 文件尚未提交，不能直接覆盖工作区。
+1. 查看 `git status`，先把当前工作形成经确认的提交或备份。不要用全目录覆盖同步工作区。
 2. 从自己的日常分支创建更新分支，例如 `git switch -c sync/upstream-日期`，执行 `git fetch upstream` 和 `git merge upstream/main`。保留 fork 自己的功能提交。
 3. 处理冲突，优先核对 `api.py` 翻译扩展挂钩。可用 `git apply --check aura_gui/upstream-translation-hook.patch` 检查缺少挂钩的源码；已经存在时不要重复应用。上游若有新的命令构建扩展点，调整 adapter 后删除旧挂钩。
 4. 在完整环境执行 `python -m aura_gui.compatibility`。58个API签名、菜单差异和管线schema需通过；新增菜单项必须确认新UI对应入口，不能只修改快照消除提示。
@@ -74,4 +74,4 @@ wheel 仅包含 `aura_gui` 和前端资源，不覆盖原 GUI；入口命令是 
 
 ## 自动跟随正式版本
 
-已新增 `.github/workflows/aura-upstream.yml`：定时检查正式Release，临时合并后运行兼容/定向测试，构建配套后端与UI包，再普通推送并发布。冲突/失败保留诊断并通知；邮件及权限需一次性配置。当前文件仍在本地，尚未在GitHub启用。完整流程、Secrets和故障处理见 [Actions发布指南](gui-actions-release.md)。
+已新增 `.github/workflows/aura-upstream.yml`：定时检查正式Release，临时合并后运行兼容/定向测试，构建配套后端与UI包，再普通推送并发布。冲突/失败保留诊断并通知；邮件及权限需一次性配置。工作流已在GitHub启用，首次运行与发布均成功；账号已开启Actions失败邮件。完整流程、Secrets和故障处理见 [Actions发布指南](gui-actions-release.md)。

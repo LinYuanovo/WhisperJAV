@@ -31,7 +31,10 @@ function Test-RunningClosure([string]$InstallRoot, [string]$PackageRoot, [string
     $scriptTask = New-FixtureProcess 202 1 'python.exe' $Python 'python.exe other.py -m aura_gui'
     $unrelatedFFmpeg = New-FixtureProcess 203 1 'ffmpeg.exe' 'C:\tools\ffmpeg.exe' 'ffmpeg.exe'
     $similarModule = New-FixtureProcess 204 1 'python.exe' $Python 'python.exe -m aura_gui_other'
-    $script:processes = @($worker, $ffmpeg, $webview, $task, $gui, $translate, $entry, $console, $unrelated, $otherInstall, $scriptTask, $unrelatedFFmpeg, $similarModule)
+    $nestedInstall = New-FixtureProcess 205 1 'python.exe' (Join-Path $InstallRoot 'envs\other\python.exe') 'python.exe -m aura_gui'
+    $nestedLauncher = New-FixtureProcess 206 1 'whisperjav-gui.exe' (Join-Path $InstallRoot 'envs\other\Scripts\whisperjav-gui.exe') 'whisperjav-gui.exe'
+    $nestedEntry = New-FixtureProcess 207 1 'python.exe' $Python ('"' + $Python + '" "' + $nestedLauncher.ExecutablePath + '"')
+    $script:processes = @($worker, $ffmpeg, $webview, $task, $gui, $translate, $entry, $console, $unrelated, $otherInstall, $scriptTask, $unrelatedFFmpeg, $similarModule, $nestedInstall, $nestedLauncher, $nestedEntry)
     $found = @(Get-AuraProcesses $InstallRoot)
     Assert-True (($found.ProcessId -join ',') -eq '100,101,102,103,104,105,106,107') 'Only target entry points and all descendants, including external tools'
     Assert-True (Test-AuraProcess (New-FixtureProcess 108 1 'python.exe' $Python 'python.exe -mwhisperjav.main') $InstallRoot) 'Attached module switch'

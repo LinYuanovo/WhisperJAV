@@ -113,8 +113,9 @@ function Test-AuraProcess($Process, [string]$InstallRoot) {
     $launcher = '^whisperjav(?:-gui|-aura|-translate|-bench|-accuracy-gate)?\.exe$'
     if ($Process.Name -notmatch $launcher -and $Process.Name -notmatch '^pythonw?\.exe$') { return $false }
     if (-not $Process.ExecutablePath) { throw '无法确定运行中 Python 程序的位置，请右键以管理员身份运行安装入口。' }
-    $prefix = $InstallRoot.TrimEnd('\') + '\'
-    if (-not $Process.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $root = [IO.Path]::GetFullPath($InstallRoot).TrimEnd('\')
+    $directories = @($root, (Join-Path $root 'Scripts'))
+    if ([IO.Path]::GetDirectoryName($Process.ExecutablePath) -notin $directories) { return $false }
     if ($Process.Name -match $launcher) { return $true }
     if (-not $Process.CommandLine) { throw '无法读取此安装的运行任务，请右键以管理员身份运行安装入口。' }
     # Stop parsing at the Python entry point: a path or -c argument containing the name is not an app.
@@ -128,7 +129,7 @@ function Test-AuraProcess($Process, [string]$InstallRoot) {
         if ($word -cmatch '^-(X|W)$') { $i++; continue }
         if ($word -cmatch '^-(I|u|E|s|S|B|O|OO|q|v|b|bb)$|^-[XW].+') { continue }
         # Windows console-script launchers run Python with the launcher EXE as its script.
-        return ($word.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
+        return ([IO.Path]::GetDirectoryName($word) -in $directories -and
                 [IO.Path]::GetFileName($word) -match $launcher)
     }
     return $false

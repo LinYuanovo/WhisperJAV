@@ -118,7 +118,7 @@
                             <div class="empty-state" id="emptyState">
                                 <span class="empty-icon">📂</span>
                                 <p>No files selected</p>
-                                <p class="empty-hint">Click "Add File(s)" or "Add Folder" to get started</p>
+                                <p class="empty-hint">Drag &amp; drop files here, or click "Add File(s)" / "Add Folder"</p>
                             </div>
                         </div>
                     </div>
@@ -337,6 +337,13 @@
                                     <label class="checkbox-label">
                                         <input type="checkbox" id="debugLogging">
                                         <span>Debug logging</span>
+                                    </label>
+                                </div>
+                                <!-- 1.10.4 (owner W842 INPUT2, W843 D5, D6): --save-metadata, sent with Ensemble runs only -->
+                                <div class="form-group">
+                                    <label class="checkbox-label" title="Ensemble runs: save each GGUF or ChronosJAV pass's configuration, scenes and VAD groups as &lt;name&gt;.&lt;language&gt;.pass&lt;N&gt;.metadata.json beside its subtitle file.">
+                                        <input type="checkbox" id="saveMetadata">
+                                        <span>Save metadata</span>
                                     </label>
                                 </div>
                                 <div class="form-group tight-pair">
@@ -909,6 +916,7 @@
                                                 <option value="openrouter">OpenRouter</option>
                                                 <option value="glm">GLM (Zhipu AI)</option>
                                                 <option value="groq">Groq</option>
+                                                <option value="opencode">OpenCode</option>
                                                 <option value="custom">Custom (OpenAI-compatible)</option>
                                             </optgroup>
                                         </select>
@@ -993,6 +1001,7 @@
                                                     <option value="openrouter">OpenRouter</option>
                                                     <option value="glm">GLM (Zhipu AI)</option>
                                                     <option value="groq">Groq</option>
+                                                    <option value="opencode">OpenCode</option>
                                                     <option value="custom">Custom (OpenAI-compatible)</option>
                                                 </optgroup>
                                             </select>
